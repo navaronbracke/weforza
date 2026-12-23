@@ -29,7 +29,7 @@ class RideListItemAttendeeCounterState extends ConsumerState<RideListItemAttende
   Future<int>? future;
 
   void _getAttendeeCount() {
-    future = ref.read(rideRepositoryProvider).getRideAttendees(widget.rideDate).then((value) => value.length);
+    future = ref.read(rideRepositoryProvider).getRideAttendeesCount(widget.rideDate);
   }
 
   @override

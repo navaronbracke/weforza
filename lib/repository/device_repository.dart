@@ -25,6 +25,20 @@ class DeviceRepository {
     });
   }
 
+  /// Get the device names and owner ids for all devices owned by active riders.
+  Future<List<({int ownerId, String name})>> getActiveRiderDevices() {
+    final query =
+        _database.selectOnly(_database.devices).join([
+            innerJoin(_database.riders, _database.riders.id.equalsExp(_database.devices.ownerId)),
+          ])
+          ..addColumns([_database.devices.ownerId, _database.devices.name])
+          ..where(_database.riders.isActive.equals(true));
+
+    return query
+        .map((row) => (ownerId: row.read(_database.devices.ownerId)!, name: row.read(_database.devices.name)!))
+        .get();
+  }
+
   /// Get the list of all devices.
   Future<List<Device>> getAllDevices() => _database.select(_database.devices).get();
 
@@ -34,14 +48,20 @@ class DeviceRepository {
   /// A single device name can occur more than once in the entire map,
   /// if multiple owners contain a device with the same name.
   Future<Map<int, Set<String>>> getAllDevicesGroupedByOwnerId() async {
+    final query = _database.selectOnly(_database.devices)
+      ..addColumns([_database.devices.ownerId, _database.devices.name]);
+
     final collection = <int, Set<String>>{};
 
-    for (final device in await getAllDevices()) {
-      if (collection.containsKey(device.ownerId)) {
-        collection[device.ownerId]?.add(device.name);
-      } else {
-        collection[device.ownerId] = <String>{device.name};
+    for (final row in await query.get()) {
+      final ownerId = row.read(_database.devices.ownerId);
+      final name = row.read(_database.devices.name);
+
+      if (ownerId == null || name == null) {
+        continue;
       }
+
+      collection.putIfAbsent(ownerId, () => <String>{}).add(name);
     }
 
     return collection;
@@ -72,7 +92,7 @@ class DeviceRepository {
     }
 
     return _database.transaction(() async {
-      await _database.update(_database.devices).replace(device);
+      await (_database.update(_database.devices)..where((t) => t.id.equals(device.id.value))).write(device);
 
       await _updateOwnerLastUpdated(device.ownerId.value);
 

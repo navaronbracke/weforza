@@ -330,8 +330,8 @@ void main() {
     test('does nothing if empty', () async {
       await serializeRidersRepository.saveExportableRiders([]);
 
-      expect(await riderRepository.getRiders(.all), isEmpty);
-      expect(await deviceRepository.getAllDevicesGroupedByOwnerId(), isEmpty);
+      expect(await database.riders.count().getSingle(), 0);
+      expect(await database.devices.count().getSingle(), 0);
     });
 
     group('with single rider', () {
@@ -421,7 +421,7 @@ void main() {
         expect(riders.first.alias, 'J');
         expect(riders.first.isActive, isTrue);
         expect(riders.first.lastUpdated.isAfter(DateTime.utc(2024)), isTrue);
-        expect(await deviceRepository.getAllDevices(), isEmpty);
+        expect(await database.devices.count().getSingle(), 0);
       });
 
       test('saves rider with devices', () async {
@@ -467,7 +467,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with first name that is too long', () async {
@@ -482,7 +482,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with first name that has invalid characters', () async {
@@ -497,7 +497,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with last name that is empty', () async {
@@ -512,7 +512,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with last name that is too long', () async {
@@ -527,7 +527,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with last name that has invalid characters', () async {
@@ -542,7 +542,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with alias that is too long', () async {
@@ -557,7 +557,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('does not save rider with alias that has invalid characters', () async {
@@ -572,7 +572,7 @@ void main() {
           ),
         ]);
 
-        expect(await riderRepository.getRiders(.all), isEmpty);
+        expect(await database.riders.count().getSingle(), 0);
       });
 
       test('saves rider but skips devices with empty device name', () async {

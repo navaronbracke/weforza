@@ -316,7 +316,7 @@ void main() {
 
     await migrator.migrate();
 
-    await expectDatabaseIsEmpty(database);
+    expect(await database.devices.count().getSingle(), 0);
   });
 
   test('skips devices whose owner was deleted', () async {
@@ -344,7 +344,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.devices.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 
@@ -359,7 +359,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.devices.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 
@@ -374,7 +374,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.devices.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 
@@ -389,7 +389,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.devices.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 }

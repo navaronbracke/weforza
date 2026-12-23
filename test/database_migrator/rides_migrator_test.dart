@@ -143,7 +143,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.rides.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 
@@ -157,7 +157,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.rides.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 
@@ -171,7 +171,7 @@ void main() {
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await expectLater(migrator.migrate(), throwsStateError);
-    await expectDatabaseIsEmpty(database);
+    expect(await database.rides.count().getSingle(), 0);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
 }

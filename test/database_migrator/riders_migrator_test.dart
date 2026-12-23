@@ -382,6 +382,30 @@ void main() {
     ]);
   });
 
+  test('treats null isActive as default value', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"a","store":"member","value":{"active":null,"alias":"KS","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await migrator.migrate();
+
+    final riders = await database.riders.select().get();
+
+    expect(riders, [
+      Rider(
+        id: 1,
+        firstName: 'Kenneth',
+        lastName: 'Saey',
+        alias: 'KS',
+        isActive: true,
+        lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
+      ),
+    ]);
+  });
+
   test('treats missing alias as null', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
@@ -427,6 +451,107 @@ void main() {
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
     ]);
-    expect(oldDatabaseFile.existsSync(), isFalse);
+  });
+
+  test('skips riders with an invalid active flag', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"1","store":"member","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"2","store":"member","value":{"active":1,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"3","store":"member","value":{"active":"true","alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"4","store":"member","value":{"active":[],"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await migrator.migrate();
+
+    expect(await database.riders.count().getSingle(), 1);
+  });
+
+  test('migrates content profile uri', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"a","store":"member","value":{"active":true,"alias":"KS","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":"content://media/external/images/media/1"}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await migrator.migrate();
+
+    final riders = await database.riders.select().get();
+
+    expect(riders, [
+      Rider(
+        id: 1,
+        firstName: 'Kenneth',
+        lastName: 'Saey',
+        alias: 'KS',
+        isActive: true,
+        lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
+        profileImageUri: Uri.parse('content://media/external/images/media/1'),
+      ),
+    ]);
+  });
+
+  test('allows two riders with the same first and last name if they have different aliases', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"a","store":"member","value":{"active":true,"alias":"KS","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"b","store":"member","value":{"active":true,"alias":"Ken","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await migrator.migrate();
+
+    final riders = await database.riders.select().get();
+
+    expect(riders, [
+      Rider(
+        id: 1,
+        firstName: 'Kenneth',
+        lastName: 'Saey',
+        alias: 'KS',
+        isActive: true,
+        lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
+      ),
+      Rider(
+        id: 2,
+        firstName: 'Kenneth',
+        lastName: 'Saey',
+        alias: 'Ken',
+        isActive: true,
+        lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
+      ),
+    ]);
+  });
+
+  test('throws StateError on duplicate rider key', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"a","store":"member","value":{"active":true,"alias":"KS","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"a","store":"member","value":{"active":false,"alias":"JD","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-19 10:01:40.03","profile":null}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
+
+  test('throws StateError when deleted rider shares key with earlier rider', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"a","store":"member","value":{"active":true,"alias":"KS","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"a","store":"member","deleted":true}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
   });
 }

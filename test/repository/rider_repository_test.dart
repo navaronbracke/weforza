@@ -25,6 +25,16 @@ void main() {
 
   Future<List<Rider>> getAllRiders() => riderRepository.getRiders(.all);
 
+  Future<int> getRiderCount() => database.riders.count().getSingle();
+
+  Future<int> getRiderId(String firstName) {
+    final query = database.selectOnly(database.riders)
+      ..addColumns([database.riders.id])
+      ..where(database.riders.firstName.equals(firstName));
+
+    return query.map((row) => row.read(database.riders.id)!).getSingle();
+  }
+
   RidersCompanion rider({
     required String firstName,
     required String lastName,
@@ -155,16 +165,16 @@ void main() {
 
       await riderRepository.deleteRider(john);
 
-      expect(await deviceRepository.getAllDevices(), isEmpty);
+      expect(await database.devices.count().getSingle(), 0);
     });
   });
 
   group('getAttendingCount', () {
     test('returns zero without attendances', () async {
       await addRiders([rider(firstName: 'John', lastName: 'Doe')]);
-      final john = await getAllRiders().then((riders) => riders.firstWhere((r) => r.firstName == 'John'));
+      final johnId = await getRiderId('John');
 
-      expect(await riderRepository.getAttendingCount(john.id), 0);
+      expect(await riderRepository.getAttendingCount(johnId), 0);
     });
 
     test('gets the attending count per rider', () async {
@@ -313,18 +323,15 @@ void main() {
 
       await riderRepository.setRiderActive(fakeRider, value: false);
 
-      expect((await getAllRiders()), isEmpty);
+      expect(await getRiderCount(), 0);
     });
   });
 
   group('updateRider', () {
     test('updates the rider and returns it', () async {
-      await addRiders([
-        // ignore: avoid_redundant_argument_values
-        rider(firstName: 'John', lastName: 'Doe', alias: 'JD', isActive: true),
-      ]);
+      await addRiders([rider(firstName: 'John', lastName: 'Doe', alias: 'JD')]);
 
-      final riderId = (await getAllRiders()).single.id;
+      final riderId = await getRiderId('John');
 
       final updated = await riderRepository.updateRider(
         RidersCompanion(
@@ -341,7 +348,29 @@ void main() {
       expect(updated.lastName, 'Roe');
       expect(updated.alias, 'JR');
       expect(updated.isActive, isFalse);
-      expect(await getAllRiders(), hasLength(1));
+      expect(await getRiderCount(), 1);
+    });
+
+    test('preserves omitted fields on partial update', () async {
+      final profileImageUri = Uri.file('/path/to/image.png');
+      await addRiders([
+        rider(firstName: 'John', lastName: 'Doe', alias: 'JD', isActive: false, profileImageUri: profileImageUri),
+      ]);
+
+      final riderId = await getRiderId('John');
+
+      final updated = await riderRepository.updateRider(
+        RidersCompanion(
+          id: Value(riderId),
+          firstName: const Value('Johnny'),
+          lastName: const Value('Doe'),
+          alias: const Value('JD'),
+        ),
+      );
+
+      expect(updated.firstName, 'Johnny');
+      expect(updated.isActive, isFalse);
+      expect(updated.profileImageUri, profileImageUri);
     });
 
     test('does not update other rider', () async {

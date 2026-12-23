@@ -48,18 +48,19 @@ void main() {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
-      '{"key":"2026-10-19T19:42:00.000","value":{"deviceName":"device0","owner":"abc","type":0}}',
-      '{"key":"2026-10-20T19:43:00.000","store":"deviceFoo","value":{"deviceName":"device1","owner":"abc","type":0}}',
-      '{"key":"2026-10-21T19:44:00.000","store":"","value":{"deviceName":"device2","owner":"abc","type":0}}',
-      '{"key":"2026-10-22T19:45:00.000","store":1,"value":{"deviceName":"device3","owner":"abc","type":0}}',
-      '{"key":"2026-10-23T19:46:00.000","store":[],"value":{"deviceName":"device4","owner":"abc","type":0}}',
+      '{"key":"2026-10-18T19:42:00.000","store":"device","value":{"deviceName":"deviceValid","owner":"abc","type":0}}',
+      '{"key":"2026-10-19T19:43:00.000","value":{"deviceName":"device0","owner":"abc","type":0}}',
+      '{"key":"2026-10-20T19:44:00.000","store":"deviceFoo","value":{"deviceName":"device1","owner":"abc","type":0}}',
+      '{"key":"2026-10-21T19:45:00.000","store":"","value":{"deviceName":"device2","owner":"abc","type":0}}',
+      '{"key":"2026-10-22T19:46:00.000","store":1,"value":{"deviceName":"device3","owner":"abc","type":0}}',
+      '{"key":"2026-10-23T19:47:00.000","store":[],"value":{"deviceName":"device4","owner":"abc","type":0}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.devices.count().getSingle(), 0);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices without a key', () async {
@@ -218,18 +219,13 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
+    final deviceTypesQuery = database.selectOnly(database.devices)..addColumns([database.devices.deviceType]);
 
-    expect(devices.length, 9);
-    expect(devices[0].deviceType, DeviceType.unknown);
-    expect(devices[1].deviceType, DeviceType.unknown);
-    expect(devices[2].deviceType, DeviceType.unknown);
-    expect(devices[3].deviceType, DeviceType.unknown);
-    expect(devices[4].deviceType, DeviceType.unknown);
-    expect(devices[5].deviceType, DeviceType.unknown);
-    expect(devices[6].deviceType, DeviceType.unknown);
-    expect(devices[7].deviceType, DeviceType.unknown);
-    expect(devices[8].deviceType, DeviceType.unknown);
+    final deviceTypes = await deviceTypesQuery.get().then(
+      (rows) => rows.map((r) => r.read(database.devices.deviceType)).toList(),
+    );
+
+    expect(deviceTypes, List.filled(9, DeviceType.unknown.typeIndex));
   });
 
   test('migrates devices of single owner', () async {
@@ -268,16 +264,19 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.select(database.riders).get();
+    final riderIdsQuery = database.selectOnly(database.riders)..addColumns([database.riders.id]);
+    final riderIds = await riderIdsQuery.get().then(
+      (rows) => rows.map((r) => r.read(database.riders.id)).whereType<int>().toList(),
+    );
     final devices = await database.select(database.devices).get();
 
-    expect(riders.length, 2);
+    expect(riderIds.length, 2);
 
     expect(devices, [
-      Device(id: 1, deviceType: .pulseMonitor, name: 'john1', ownerId: riders.first.id),
-      Device(id: 2, deviceType: .powerMeter, name: 'john2', ownerId: riders.first.id),
-      Device(id: 3, deviceType: .cadenceMeter, name: 'jane1', ownerId: riders.last.id),
-      Device(id: 4, deviceType: .watch, name: 'jane2', ownerId: riders.last.id),
+      Device(id: 1, deviceType: .pulseMonitor, name: 'john1', ownerId: riderIds.first),
+      Device(id: 2, deviceType: .powerMeter, name: 'john2', ownerId: riderIds.first),
+      Device(id: 3, deviceType: .cadenceMeter, name: 'jane1', ownerId: riderIds.last),
+      Device(id: 4, deviceType: .watch, name: 'jane2', ownerId: riderIds.last),
     ]);
   });
 
@@ -294,14 +293,17 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.select(database.riders).get();
+    final riderIdsQuery = database.selectOnly(database.riders)..addColumns([database.riders.id]);
+    final riderIds = await riderIdsQuery.get().then(
+      (rows) => rows.map((r) => r.read(database.riders.id)).whereType<int>().toList(),
+    );
     final devices = await database.select(database.devices).get();
 
-    expect(riders.length, 2);
+    expect(riderIds.length, 2);
 
     expect(devices, [
-      Device(id: 1, deviceType: .pulseMonitor, name: 'device1', ownerId: riders.first.id),
-      Device(id: 2, deviceType: .pulseMonitor, name: 'device1', ownerId: riders.last.id),
+      Device(id: 1, deviceType: .pulseMonitor, name: 'device1', ownerId: riderIds.first),
+      Device(id: 2, deviceType: .pulseMonitor, name: 'device1', ownerId: riderIds.last),
     ]);
   });
 

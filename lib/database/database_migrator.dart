@@ -87,11 +87,8 @@ final class DatabaseMigrator {
 
     final prefs = SharedPreferencesAsync();
 
-    // Pop the excluded terms list from shared preferences, these will be moved to the new database.
+    // Read the excluded terms list from shared preferences; remove it only after migration succeeds.
     final List<String>? sharedPreferencesExcludedTermsFilter = await prefs.getStringList(scanExcludedTermsFilterKey);
-    if (sharedPreferencesExcludedTermsFilter != null) {
-      await prefs.remove(scanExcludedTermsFilterKey);
-    }
 
     final _ExtractedData extractedData = _parseDatabaseLines(
       oldDatabaseLines,
@@ -104,6 +101,10 @@ final class DatabaseMigrator {
       if (_closeDatabaseAfterMigration) {
         await _database.close();
       }
+    }
+
+    if (sharedPreferencesExcludedTermsFilter != null) {
+      await prefs.remove(scanExcludedTermsFilterKey);
     }
 
     await oldDatabaseFile.delete();
@@ -129,11 +130,11 @@ final class DatabaseMigrator {
   }
 
   _ExtractedData _parseDatabaseLines(List<String> lines, {required List<String> sharedPreferencesExcludedTermsFilter}) {
-    // Later lines override earlier lines with the same key, so the records are keyed.
     final Map<String, _ExtractedRide> extractedRides = {};
     final Map<String, _ExtractedRider> extractedRiders = {};
     final Map<String, _ExtractedDevice> extractedDevices = {};
     final Map<String, _ExtractedRideAttendee> extractedRideAttendees = {};
+    final Map<String, Set<String>> seenKeysByStore = {};
     Set<String>? extractedExcludedTermsFilter;
 
     for (int i = 0; i < lines.length; i++) {
@@ -149,6 +150,15 @@ final class DatabaseMigrator {
 
       try {
         final Map<String, Object?> parsedLine = jsonDecode(line) as Map<String, Object?>;
+        const validStoreNames = {'ride', 'member', 'device', 'rideAttendee'};
+
+        if (parsedLine case {'store': final String store, 'key': final String key}
+            when validStoreNames.contains(store)) {
+          if (!seenKeysByStore.putIfAbsent(store, () => {}).add(key)) {
+            // The keys in the old database are used as primary keys, so they should be unique per table.
+            throw StateError('Duplicate key "$key" in store "$store".');
+          }
+        }
 
         // Deleted lines are marked as deleted explicitly with a 'deleted' key set to true.
         if (parsedLine case {'deleted': true, 'store': final String store, 'key': final String key}) {
@@ -277,6 +287,8 @@ final class DatabaseMigrator {
         }) {
           extractedExcludedTermsFilter = value?.whereType<String>().toSet() ?? {};
         }
+      } on StateError {
+        rethrow;
       } catch (_) {
         // Skip invalid entries.
       }

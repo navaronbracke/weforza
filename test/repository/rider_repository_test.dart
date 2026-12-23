@@ -136,9 +136,9 @@ void main() {
 
       await riderRepository.deleteRider(john);
 
-      final attendees = await database.select(database.rideAttendees).get();
-      expect(attendees, hasLength(1));
-      expect(attendees.single.riderId, jane.id);
+      final attendee = await database.select(database.rideAttendees).getSingle();
+
+      expect(attendee.riderId, jane.id);
     });
 
     test('removes devices for rider', () async {

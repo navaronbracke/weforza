@@ -186,7 +186,10 @@ class RideAttendeeScanningDelegate {
 
   /// Load the active riders and their devices.
   Future<void> _loadActiveRidersWithDevices() async {
-    final (activeRiders, devices) = await (_riderRepository.getRiders(.active), _deviceRepository.getAllDevices()).wait;
+    final (activeRiders, devices) = await (
+      _riderRepository.getRiders(.active),
+      _deviceRepository.getActiveRiderDevices(),
+    ).wait;
 
     if (isDisposed) {
       return;
@@ -196,18 +199,9 @@ class RideAttendeeScanningDelegate {
       _activeRiders[activeRider.id] = activeRider;
     }
 
-    // Keep the devices that are owned by active riders.
-    devices.retainWhere((device) => _activeRiders[device.ownerId] != null);
-
     // Collect the possible owners of each device.
     for (final device in devices) {
-      if (_deviceOwners.containsKey(device.name)) {
-        _deviceOwners[device.name]?.add(device.ownerId);
-
-        continue;
-      }
-
-      _deviceOwners[device.name] = <int>{device.ownerId};
+      _deviceOwners.putIfAbsent(device.name, () => <int>{}).add(device.ownerId);
     }
   }
 

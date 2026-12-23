@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,14 @@ void main() {
   late MemoryFileSystem fileSystem;
   late Directory oldDatabaseDirectory;
   late File oldDatabaseFile;
+
+  Future<void> expectDatabaseIsEmpty(WeForzaDatabase database) async {
+    expect(await database.devices.count().getSingle(), 0);
+    expect(await database.excludedTerms.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.riders.count().getSingle(), 0);
+    expect(await database.rides.count().getSingle(), 0);
+  }
 
   setUp(() {
     database = .memory();
@@ -201,5 +210,18 @@ void main() {
       await expectDatabaseIsEmpty(database);
       expect(oldDatabaseFile.existsSync(), isFalse);
     });
+  });
+
+  test('deletes old database file when migration completes without errors', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-02T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await migrator.migrate();
+
+    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 }

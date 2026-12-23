@@ -28,20 +28,17 @@ class RideRepository {
 
   /// Get the attendees of the ride with the given [date].
   Future<List<Rider>> getRideAttendees(DateTime date) async {
-    final rideQuery = _database.select(_database.rides)
-      ..where((t) => t.date.equals(date))
-      ..limit(1);
-    final ride = await rideQuery.getSingleOrNull();
+    final rideId = await _getRideIdByDate(date);
 
-    if (ride == null) {
-      return [];
+    if (rideId == null) {
+      return const [];
     }
 
     final attendeeQuery =
         _database.select(_database.rideAttendees).join([
             innerJoin(_database.riders, _database.riders.id.equalsExp(_database.rideAttendees.riderId)),
           ])
-          ..where(_database.rideAttendees.rideId.equals(ride.id))
+          ..where(_database.rideAttendees.rideId.equals(rideId))
           ..orderBy([
             .asc(_database.riders.firstName),
             .asc(_database.riders.lastName),
@@ -49,6 +46,17 @@ class RideRepository {
           ]);
 
     return attendeeQuery.map((row) => row.readTable(_database.riders)).get();
+  }
+
+  /// Get the amount of attendees of the ride with the given [date].
+  Future<int> getRideAttendeesCount(DateTime date) async {
+    final rideId = await _getRideIdByDate(date);
+
+    if (rideId == null) {
+      return 0;
+    }
+
+    return await _database.rideAttendees.count(where: (t) => t.rideId.equals(rideId)).getSingleOrNull() ?? 0;
   }
 
   /// Get the ride with the given [id], or `null` if it does not exist.
@@ -80,13 +88,10 @@ class RideRepository {
 
   /// Get the attendees of the ride with the given [date], as scan results.
   Future<List<ScannedRideAttendee>> getScanResults(DateTime date) async {
-    final rideQuery = _database.select(_database.rides)
-      ..where((t) => t.date.equals(date))
-      ..limit(1);
-    final ride = await rideQuery.getSingleOrNull();
+    final rideId = await _getRideIdByDate(date);
 
-    if (ride == null) {
-      return [];
+    if (rideId == null) {
+      return const [];
     }
 
     final attendees = await (_database.select(_database.rideAttendees)..where((t) => t.rideId.equals(ride.id))).get();
@@ -125,7 +130,7 @@ class RideRepository {
       final updates = <(int, RideAttendeesCompanion)>[];
 
       for (final attendee in attendees) {
-        final RideAttendee? existingAttendee = existingAttendeesByRider[attendee.riderId.value];
+        final existingAttendee = existingAttendeesByRider[attendee.riderId.value];
 
         if (existingAttendee == null) {
           inserts.add(attendee);
@@ -151,10 +156,21 @@ class RideRepository {
       // The column defaults to true when the value is absent.
       final int scannedAttendees = attendees.where((a) => !a.isScanned.present || a.isScanned.value).length;
 
-      await _database.update(_database.rides).replace(ride.copyWith(scannedAttendees: Value(scannedAttendees)));
+      await (_database.update(
+        _database.rides,
+      )..where((t) => t.id.equals(ride.id))).write(RidesCompanion(scannedAttendees: Value(scannedAttendees)));
     });
   }
 
   /// Get a [Stream] of changes to the amount of rides.
   Stream<int> watchRidesCount() => _database.rides.count().watchSingleOrNull().map((count) => count ?? 0);
+
+  Future<int?> _getRideIdByDate(DateTime date) {
+    final query = _database.selectOnly(_database.rides)
+      ..addColumns([_database.rides.id])
+      ..where(_database.rides.date.equals(date))
+      ..limit(1);
+
+    return query.map((row) => row.read(_database.rides.id)).getSingleOrNull();
+  }
 }

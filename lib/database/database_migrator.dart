@@ -87,11 +87,8 @@ final class DatabaseMigrator {
 
     final prefs = SharedPreferencesAsync();
 
-    // Pop the excluded terms list from shared preferences, these will be moved to the new database.
+    // Read the excluded terms list from shared preferences; remove it only after migration succeeds.
     final List<String>? sharedPreferencesExcludedTermsFilter = await prefs.getStringList(scanExcludedTermsFilterKey);
-    if (sharedPreferencesExcludedTermsFilter != null) {
-      await prefs.remove(scanExcludedTermsFilterKey);
-    }
 
     final _ExtractedData extractedData = _parseDatabaseLines(
       oldDatabaseLines,
@@ -104,6 +101,10 @@ final class DatabaseMigrator {
       if (_closeDatabaseAfterMigration) {
         await _database.close();
       }
+    }
+
+    if (sharedPreferencesExcludedTermsFilter != null) {
+      await prefs.remove(scanExcludedTermsFilterKey);
     }
 
     await oldDatabaseFile.delete();
@@ -129,11 +130,13 @@ final class DatabaseMigrator {
   }
 
   _ExtractedData _parseDatabaseLines(List<String> lines, {required List<String> sharedPreferencesExcludedTermsFilter}) {
-    // Later lines override earlier lines with the same key, so the records are keyed.
     final Map<String, _ExtractedRide> extractedRides = {};
     final Map<String, _ExtractedRider> extractedRiders = {};
     final Map<String, _ExtractedDevice> extractedDevices = {};
     final Map<String, _ExtractedRideAttendee> extractedRideAttendees = {};
+    final Map<String, Set<String>> seenKeysByStore = {};
+    final Set<DateTime> seenRideDates = {};
+    final Set<({String firstName, String lastName, String? alias})> seenRiderNames = {};
     Set<String>? extractedExcludedTermsFilter;
 
     for (int i = 0; i < lines.length; i++) {
@@ -149,6 +152,15 @@ final class DatabaseMigrator {
 
       try {
         final Map<String, Object?> parsedLine = jsonDecode(line) as Map<String, Object?>;
+        const validStoreNames = {'ride', 'member', 'device', 'rideAttendee'};
+
+        if (parsedLine case {'store': final String store, 'key': final String key}
+            when validStoreNames.contains(store)) {
+          if (!seenKeysByStore.putIfAbsent(store, () => {}).add(key)) {
+            // The keys in the old database are used as primary keys, so they should be unique per table.
+            throw StateError('Duplicate key "$key" in store "$store".');
+          }
+        }
 
         // Deleted lines are marked as deleted explicitly with a 'deleted' key set to true.
         if (parsedLine case {'deleted': true, 'store': final String store, 'key': final String key}) {
@@ -179,6 +191,10 @@ final class DatabaseMigrator {
 
           if (date == null) {
             continue;
+          }
+
+          if (!seenRideDates.add(date)) {
+            throw StateError('Duplicate ride date "$date".');
           }
 
           extractedRides[timestamp] = _ExtractedRide(date: date, scannedAttendees: scannedRiders?.toInt());
@@ -213,6 +229,10 @@ final class DatabaseMigrator {
 
           if (lastUpdated == null) {
             continue;
+          }
+
+          if (!seenRiderNames.add((firstName: firstName, lastName: lastName, alias: optionalFields.alias))) {
+            throw StateError('Duplicate rider "$firstName $lastName" with alias "${optionalFields.alias}".');
           }
 
           extractedRiders[uuid] = _ExtractedRider(
@@ -261,6 +281,10 @@ final class DatabaseMigrator {
             'isScanned': final bool? isScanned,
           },
         }) {
+          if (attendeeKey.trim().isEmpty) {
+            continue;
+          }
+
           extractedRideAttendees[attendeeKey] = _ExtractedRideAttendee(
             isScanned: isScanned ?? true,
             rideDate: DateTime.parse(rideDate),
@@ -277,6 +301,8 @@ final class DatabaseMigrator {
         }) {
           extractedExcludedTermsFilter = value?.whereType<String>().toSet() ?? {};
         }
+      } on StateError {
+        rethrow;
       } catch (_) {
         // Skip invalid entries.
       }
@@ -378,7 +404,7 @@ final class DatabaseMigrator {
             .insert(RidesCompanion.insert(date: ride.date, scannedAttendees: Value(ride.scannedAttendees)));
       }
 
-      final Set<({String deviceName, int ownerId, DeviceType type})> addedDevices = {};
+      final Set<({String deviceName, int ownerId})> addedDevices = {};
 
       for (final device in data.devices.values) {
         final int? ownerId = riderIds[device.ownerId];
@@ -387,13 +413,11 @@ final class DatabaseMigrator {
           continue;
         }
 
-        final deviceKey = (deviceName: device.name, ownerId: ownerId, type: device.type);
+        final deviceKey = (deviceName: device.name, ownerId: ownerId);
 
-        if (addedDevices.contains(deviceKey)) {
-          continue;
+        if (!addedDevices.add(deviceKey)) {
+          throw StateError('Duplicate device "${device.name}" for owner $ownerId.');
         }
-
-        addedDevices.add(deviceKey);
 
         await database
             .into(database.devices)

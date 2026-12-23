@@ -72,7 +72,7 @@ class RiderRepository {
       throw RiderExistsException();
     }
 
-    await _database.update(_database.riders).replace(rider);
+    await (_database.update(_database.riders)..where((t) => t.id.equals(rider.id.value))).write(rider);
 
     return (_database.select(_database.riders)..where((t) => t.id.equals(rider.id.value))).getSingle();
   }

@@ -40,7 +40,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 2);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips ride without a valid store name', () async {
@@ -59,7 +58,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips ride without a key', () async {
@@ -74,16 +72,16 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips ride with an invalid timestamp key', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
-      '{"key":"","store":"ride","value":{"scannedAttendees":null}}}',
-      '{"key":"foo","store":"ride","value":{"scannedAttendees":null}}}',
-      '{"key":null,"store":"ride","value":{"scannedAttendees":null}}}',
-      '{"key":[],"store":"ride","value":{"scannedAttendees":null}}}',
+      '{"key":"","store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":"foo","store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":null,"store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":123,"store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":[],"store":"ride","value":{"scannedAttendees":null}}',
       '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":null}}',
     ], oldDatabaseFile);
 
@@ -92,7 +90,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips rides with an invalid value', () async {
@@ -114,7 +111,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('migrates rides', () async {
@@ -135,7 +131,47 @@ void main() {
       Ride(id: 2, date: DateTime.parse('2026-10-02T00:00:00.000')),
       Ride(id: 3, date: DateTime.parse('2026-10-03T00:00:00.000'), scannedAttendees: 10),
     ]);
+  });
 
-    expect(oldDatabaseFile.existsSync(), isFalse);
+  test('throws StateError on duplicate ride key', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":5}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    expect(await database.rides.count().getSingle(), 0);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
+
+  test('throws StateError when deleted ride shares key with earlier ride', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+      '{"key":"2026-10-01T00:00:00.000","deleted":true,"store":"ride"}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    expect(await database.rides.count().getSingle(), 0);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
+
+  test('throws StateError when two rides have different keys for the same date', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+      '{"key":"2026-10-01 00:00:00.000","store":"ride","value":{"scannedAttendees":5}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    expect(await database.rides.count().getSingle(), 0);
+    expect(oldDatabaseFile.existsSync(), isTrue);
   });
 }

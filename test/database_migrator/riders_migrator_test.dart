@@ -40,7 +40,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders without a valid store name', () async {
@@ -57,7 +56,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 0);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders without a key', () async {
@@ -71,7 +69,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 0);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with an invalid key', () async {
@@ -87,7 +84,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 0);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with an invalid value', () async {
@@ -105,7 +101,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders without a first name', () async {
@@ -122,7 +117,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with a too long first name', () async {
@@ -139,7 +133,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with invalid characters in first name', () async {
@@ -154,7 +147,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with blank first name value', () async {
@@ -169,7 +161,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders without a last name', () async {
@@ -186,7 +177,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with a too long last name', () async {
@@ -203,7 +193,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with invalid characters in last name', () async {
@@ -218,7 +207,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with blank last name value', () async {
@@ -233,7 +221,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with an invalid alias', () async {
@@ -249,7 +236,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with an alias that is too long', () async {
@@ -266,7 +252,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with a blank alias', () async {
@@ -281,7 +266,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with invalid characters in alias', () async {
@@ -296,7 +280,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips riders with an invalid last updated timestamp', () async {
@@ -315,7 +298,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.riders.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('treats invalid profile uri as null', () async {
@@ -340,7 +322,6 @@ void main() {
     expect(riders[2].profileImageUri, isNull);
     expect(riders[3].profileImageUri, isNull);
     expect(riders[4].profileImageUri, isNull);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('migrates riders', () async {
@@ -375,7 +356,6 @@ void main() {
         profileImageUri: Uri.parse('file:///data/user/0/be.weforza.app/1.jpg'),
       ),
     ]);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('treats missing isActive as default value', () async {
@@ -400,7 +380,6 @@ void main() {
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
     ]);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('treats missing alias as null', () async {
@@ -424,7 +403,6 @@ void main() {
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
     ]);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('treats missing profile image as null', () async {

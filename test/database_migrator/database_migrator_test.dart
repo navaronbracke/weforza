@@ -202,4 +202,17 @@ void main() {
       expect(oldDatabaseFile.existsSync(), isFalse);
     });
   });
+
+  test('deletes old database file when migration completes without errors', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-02T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await migrator.migrate();
+
+    expect(oldDatabaseFile.existsSync(), isFalse);
+  });
 }

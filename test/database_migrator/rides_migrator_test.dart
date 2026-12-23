@@ -40,7 +40,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 2);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips ride without a valid store name', () async {
@@ -59,7 +58,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips ride without a key', () async {
@@ -74,7 +72,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips ride with an invalid timestamp key', () async {
@@ -93,7 +90,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('skips rides with an invalid value', () async {
@@ -115,7 +111,6 @@ void main() {
     await migrator.migrate();
 
     expect(await database.rides.count().getSingle(), 1);
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('migrates rides', () async {
@@ -136,8 +131,6 @@ void main() {
       Ride(id: 2, date: DateTime.parse('2026-10-02T00:00:00.000')),
       Ride(id: 3, date: DateTime.parse('2026-10-03T00:00:00.000'), scannedAttendees: 10),
     ]);
-
-    expect(oldDatabaseFile.existsSync(), isFalse);
   });
 
   test('throws StateError on duplicate ride key', () async {

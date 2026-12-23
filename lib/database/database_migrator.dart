@@ -281,6 +281,10 @@ final class DatabaseMigrator {
             'isScanned': final bool? isScanned,
           },
         }) {
+          if (attendeeKey.trim().isEmpty) {
+            continue;
+          }
+
           extractedRideAttendees[attendeeKey] = _ExtractedRideAttendee(
             isScanned: isScanned ?? true,
             rideDate: DateTime.parse(rideDate),

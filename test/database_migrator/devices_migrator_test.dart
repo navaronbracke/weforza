@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,9 +41,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices without a valid store name', () async {
@@ -60,9 +59,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 0);
+    expect(await database.devices.count().getSingle(), 0);
   });
 
   test('skips devices without a key', () async {
@@ -77,9 +74,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices with an invalid key', () async {
@@ -98,9 +93,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices without a value', () async {
@@ -119,9 +112,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices without a valid owner id', () async {
@@ -142,9 +133,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices without a device name', () async {
@@ -162,9 +151,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices with a blank device name', () async {
@@ -179,9 +166,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices with a too long device name', () async {
@@ -196,9 +181,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('skips devices with invalid characters in device name', () async {
@@ -213,9 +196,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices.length, 1);
+    expect(await database.devices.count().getSingle(), 1);
   });
 
   test('ignores unknown device types', () async {
@@ -263,14 +244,12 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.select(database.riders).get();
+    final rider = await database.select(database.riders).getSingle();
     final devices = await database.select(database.devices).get();
 
-    expect(riders.length, 1);
-
     expect(devices, [
-      Device(id: 1, deviceType: .pulseMonitor, name: 'device1', ownerId: riders.first.id),
-      Device(id: 2, deviceType: .powerMeter, name: 'device2', ownerId: riders.first.id),
+      Device(id: 1, deviceType: .pulseMonitor, name: 'device1', ownerId: rider.id),
+      Device(id: 2, deviceType: .powerMeter, name: 'device2', ownerId: rider.id),
     ]);
   });
 
@@ -351,9 +330,7 @@ void main() {
 
     await migrator.migrate();
 
-    final devices = await database.select(database.devices).get();
-
-    expect(devices, isEmpty);
+    expect(await database.devices.count().getSingle(), 0);
   });
 
   test('throws StateError on duplicate device key', () async {

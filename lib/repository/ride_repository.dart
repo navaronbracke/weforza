@@ -94,9 +94,18 @@ class RideRepository {
       return const [];
     }
 
-    final attendees = await (_database.select(_database.rideAttendees)..where((t) => t.rideId.equals(ride.id))).get();
+    final attendeesQuery = _database.selectOnly(_database.rideAttendees)
+      ..addColumns([_database.rideAttendees.riderId, _database.rideAttendees.isScanned])
+      ..where(_database.rideAttendees.rideId.equals(rideId));
 
-    return [for (final attendee in attendees) ScannedRideAttendee(id: attendee.id, isScanned: attendee.isScanned)];
+    return attendeesQuery
+        .map(
+          (row) => ScannedRideAttendee(
+            id: row.read(_database.rideAttendees.riderId)!,
+            isScanned: row.read(_database.rideAttendees.isScanned)!,
+          ),
+        )
+        .get();
   }
 
   /// Update the given [ride] and its [attendees].

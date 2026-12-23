@@ -45,22 +45,24 @@ void main() {
   test('skips riders without a valid store name', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
-      '{"key":"123","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
-      '{"key":"123", "store":"","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
-      '{"key":"123", "store":"memberFoo","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
-      '{"key":"123", "store":1,"value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"001","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"002","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"003", "store":"","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"004", "store":"memberFoo","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
+      '{"key":"005", "store":1,"value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.riders.count().getSingle(), 0);
+    expect(await database.riders.count().getSingle(), 1);
   });
 
   test('skips riders without a key', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
+      '{"key":"000","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
       '{"store":"member","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
     ], oldDatabaseFile);
 
@@ -68,12 +70,13 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.riders.count().getSingle(), 0);
+    expect(await database.riders.count().getSingle(), 1);
   });
 
   test('skips riders with an invalid key', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
+      '{"key":"000","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
       '{"key":"","store":"member","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
       '{"key":" ","store":"member","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
       '{"key":1,"store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
@@ -83,7 +86,7 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.riders.count().getSingle(), 0);
+    expect(await database.riders.count().getSingle(), 1);
   });
 
   test('skips riders with an invalid value', () async {
@@ -318,7 +321,7 @@ void main() {
 
     final uris = await uriQuery.get().then((rows) => rows.map((r) => r.read(database.riders.profileImageUri)));
 
-    expect(uris.toList(), [null, null, null, null, null]);
+    expect(uris.toList(), List.filled(5, null));
   });
 
   test('migrates riders', () async {

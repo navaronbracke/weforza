@@ -48,6 +48,7 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":"2026-10-20T00:00:00.000abc1","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":"2026-10-20T00:00:00.000abc2","store":"","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":"2026-10-20T00:00:00.000abc3","store":"rideAttendeeFoo","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
@@ -59,7 +60,7 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees without a key', () async {
@@ -67,6 +68,7 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
@@ -74,7 +76,7 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees with an invalid key', () async {
@@ -82,6 +84,7 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":"","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":" ","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":null,"store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
@@ -93,7 +96,7 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees with an invalid value', () async {
@@ -101,18 +104,19 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
-      '{"key":"k1","store":"rideAttendee"}',
-      '{"key":"k2","store":"rideAttendee","value":null}',
-      '{"key":"k3","store":"rideAttendee","value":1}',
-      '{"key":"k4","store":"rideAttendee","value":{}}',
-      '{"key":"k5","store":"rideAttendee","value":[]}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc1","store":"rideAttendee"}',
+      '{"key":"2026-10-20T00:00:00.000abc2","store":"rideAttendee","value":null}',
+      '{"key":"2026-10-20T00:00:00.000abc3","store":"rideAttendee","value":1}',
+      '{"key":"2026-10-20T00:00:00.000abc4","store":"rideAttendee","value":{}}',
+      '{"key":"2026-10-20T00:00:00.000abc5","store":"rideAttendee","value":[]}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees without a valid attendee uuid', () async {
@@ -120,20 +124,21 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
-      '{"key":"k1","store":"rideAttendee","value":{"date":"2026-10-20T00:00:00.000","isScanned":true}}',
-      '{"key":"k2","store":"rideAttendee","value":{"attendee":"","date":"2026-10-20T00:00:00.000","isScanned":true}}',
-      '{"key":"k3","store":"rideAttendee","value":{"attendee":" ","date":"2026-10-20T00:00:00.000","isScanned":true}}',
-      '{"key":"k4","store":"rideAttendee","value":{"attendee":null,"date":"2026-10-20T00:00:00.000","isScanned":true}}',
-      '{"key":"k5","store":"rideAttendee","value":{"attendee":1,"date":"2026-10-20T00:00:00.000","isScanned":true}}',
-      '{"key":"k6","store":"rideAttendee","value":{"attendee":[],"date":"2026-10-20T00:00:00.000","isScanned":true}}',
-      '{"key":"k7","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def1","store":"rideAttendee","value":{"date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def2","store":"rideAttendee","value":{"attendee":"","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def3","store":"rideAttendee","value":{"attendee":" ","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def4","store":"rideAttendee","value":{"attendee":null,"date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def5","store":"rideAttendee","value":{"attendee":1,"date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def6","store":"rideAttendee","value":{"attendee":[],"date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def7","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees without a valid ride date', () async {
@@ -141,19 +146,20 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
-      '{"key":"k1","store":"rideAttendee","value":{"attendee":"abc","isScanned":true}}',
-      '{"key":"k2","store":"rideAttendee","value":{"attendee":"abc","date":"","isScanned":true}}',
-      '{"key":"k3","store":"rideAttendee","value":{"attendee":"abc","date":"foo","isScanned":true}}',
-      '{"key":"k4","store":"rideAttendee","value":{"attendee":"abc","date":null,"isScanned":true}}',
-      '{"key":"k5","store":"rideAttendee","value":{"attendee":"abc","date":1,"isScanned":true}}',
-      '{"key":"k6","store":"rideAttendee","value":{"attendee":"abc","date":[],"isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc1","store":"rideAttendee","value":{"attendee":"abc","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc2","store":"rideAttendee","value":{"attendee":"abc","date":"","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc3","store":"rideAttendee","value":{"attendee":"abc","date":"foo","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc4","store":"rideAttendee","value":{"attendee":"abc","date":null,"isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc5","store":"rideAttendee","value":{"attendee":"abc","date":1,"isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc6","store":"rideAttendee","value":{"attendee":"abc","date":[],"isScanned":true}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees with an invalid isScanned flag', () async {
@@ -161,16 +167,18 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
-      '{"key":"k2","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":1}}',
-      '{"key":"k3","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":"true"}}',
-      '{"key":"k4","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":[]}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000abc1","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":1}}',
+      '{"key":"2026-10-20T00:00:00.000abc2","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":"true"}}',
+      '{"key":"2026-10-20T00:00:00.000abc3","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":[]}}',
+      '{"key":"2026-10-20T00:00:00.000def","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000"}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('treats null isScanned as default value', () async {
@@ -180,25 +188,23 @@ void main() {
       '{"key":"def","store":"member","value":{"active":true,"alias":"","firstname":"Jane","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
       '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":null}}',
-      '{"key":"2026-10-20T00:00:00.000def","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000"}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    final attendees = await database.select(database.rideAttendees).get();
+    final attendee = await database.select(database.rideAttendees).getSingle();
 
-    expect(attendees, [
-      const RideAttendee(id: 1, isScanned: true, rideId: 1, riderId: 1),
-      const RideAttendee(id: 2, isScanned: true, rideId: 1, riderId: 2),
-    ]);
+    expect(attendee, const RideAttendee(id: 1, isScanned: true, rideId: 1, riderId: 1));
   });
 
   test('skips ride attendees whose rider does not exist', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
+      '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":"2026-10-20T00:00:00.000def","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
@@ -206,13 +212,15 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees whose ride does not exist', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
+      '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
+      '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
       '{"key":"2026-10-21T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-21T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
@@ -220,22 +228,24 @@ void main() {
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees whose rider was deleted', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","deleted":true}',
+      '{"key":"def","store":"member","value":{"active":true,"alias":"","firstname":"Jane","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
       '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees whose ride was deleted', () async {
@@ -243,29 +253,33 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","deleted":true}',
+      '{"key":"2026-10-21T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
       '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-21T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-21T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees whose rider record is invalid', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
+      '{"key":"def","store":"member","value":{"active":true,"alias":"","firstname":"Jane","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
       '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-20T00:00:00.000def","store":"rideAttendee","value":{"attendee":"def","date":"2026-10-20T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('skips ride attendees whose ride record is invalid', () async {
@@ -273,14 +287,16 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T00:00:00.000","store":"ride","value":{"scannedAttendees":"a"}}',
+      '{"key":"2026-10-21T00:00:00.000","store":"ride","value":{"scannedAttendees":1}}',
       '{"key":"2026-10-20T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-20T00:00:00.000","isScanned":true}}',
+      '{"key":"2026-10-21T00:00:00.000abc","store":"rideAttendee","value":{"attendee":"abc","date":"2026-10-21T00:00:00.000","isScanned":true}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    expect(await database.rideAttendees.count().getSingle(), 0);
+    expect(await database.rideAttendees.count().getSingle(), 1);
   });
 
   test('ignores duplicate ride attendee for the same ride and rider', () async {

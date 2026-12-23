@@ -135,6 +135,8 @@ final class DatabaseMigrator {
     final Map<String, _ExtractedDevice> extractedDevices = {};
     final Map<String, _ExtractedRideAttendee> extractedRideAttendees = {};
     final Map<String, Set<String>> seenKeysByStore = {};
+    final Set<DateTime> seenRideDates = {};
+    final Set<({String firstName, String lastName, String? alias})> seenRiderNames = {};
     Set<String>? extractedExcludedTermsFilter;
 
     for (int i = 0; i < lines.length; i++) {
@@ -191,6 +193,10 @@ final class DatabaseMigrator {
             continue;
           }
 
+          if (!seenRideDates.add(date)) {
+            throw StateError('Duplicate ride date "$date".');
+          }
+
           extractedRides[timestamp] = _ExtractedRide(date: date, scannedAttendees: scannedRiders?.toInt());
 
           continue;
@@ -223,6 +229,10 @@ final class DatabaseMigrator {
 
           if (lastUpdated == null) {
             continue;
+          }
+
+          if (!seenRiderNames.add((firstName: firstName, lastName: lastName, alias: optionalFields.alias))) {
+            throw StateError('Duplicate rider "$firstName $lastName" with alias "${optionalFields.alias}".');
           }
 
           extractedRiders[uuid] = _ExtractedRider(
@@ -390,7 +400,7 @@ final class DatabaseMigrator {
             .insert(RidesCompanion.insert(date: ride.date, scannedAttendees: Value(ride.scannedAttendees)));
       }
 
-      final Set<({String deviceName, int ownerId, DeviceType type})> addedDevices = {};
+      final Set<({String deviceName, int ownerId})> addedDevices = {};
 
       for (final device in data.devices.values) {
         final int? ownerId = riderIds[device.ownerId];
@@ -399,13 +409,11 @@ final class DatabaseMigrator {
           continue;
         }
 
-        final deviceKey = (deviceName: device.name, ownerId: ownerId, type: device.type);
+        final deviceKey = (deviceName: device.name, ownerId: ownerId);
 
-        if (addedDevices.contains(deviceKey)) {
-          continue;
+        if (!addedDevices.add(deviceKey)) {
+          throw StateError('Duplicate device "${device.name}" for owner $ownerId.');
         }
-
-        addedDevices.add(deviceKey);
 
         await database
             .into(database.devices)

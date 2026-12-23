@@ -326,23 +326,18 @@ void main() {
     ]);
   });
 
-  test('does not add duplicate device names for the same owner', () async {
+  test('skips devices whose owner record is invalid', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
-      '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
+      '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":1}}',
-      '{"key":"2026-10-21T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":1}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
 
     await migrator.migrate();
 
-    final riders = await database.select(database.riders).get();
-    final devices = await database.select(database.devices).get();
-
-    expect(riders.length, 1);
-    expect(devices, [Device(id: 1, deviceType: .pulseMonitor, name: 'device1', ownerId: riders.first.id)]);
+    await expectDatabaseIsEmpty(database);
   });
 
   test('skips devices whose owner was deleted', () async {
@@ -382,6 +377,36 @@ void main() {
       '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
       '{"key":"2026-10-20T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":1}}',
       '{"key":"2026-10-20T19:42:00.000","deleted":true,"store":"device"}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
+
+  test('throws StateError on duplicate device name with same device type for the same owner', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
+      '{"key":"2026-10-20T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":1}}',
+      '{"key":"2026-10-21T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":1}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
+
+  test('throws StateError on duplicate device name with different device type for the same owner', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"abc","store":"member","value":{"active":true,"alias":"","firstname":"John","lastname":"Doe","lastUpdated":"2026-10-18 10:00:00.00","profile":null}}',
+      '{"key":"2026-10-20T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":1}}',
+      '{"key":"2026-10-21T19:42:00.000","store":"device","value":{"deviceName":"device1","owner":"abc","type":2}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);

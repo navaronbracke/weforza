@@ -160,4 +160,18 @@ void main() {
     await expectDatabaseIsEmpty(database);
     expect(oldDatabaseFile.existsSync(), isTrue);
   });
+
+  test('throws StateError when two rides have different keys for the same date', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+      '{"key":"2026-10-01 00:00:00.000","store":"ride","value":{"scannedAttendees":5}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
 }

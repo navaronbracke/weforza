@@ -314,14 +314,11 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.riders.select().get();
+    final uriQuery = database.riders.selectOnly()..addColumns([database.riders.profileImageUri]);
 
-    expect(riders.length, 5);
-    expect(riders[0].profileImageUri, isNull);
-    expect(riders[1].profileImageUri, isNull);
-    expect(riders[2].profileImageUri, isNull);
-    expect(riders[3].profileImageUri, isNull);
-    expect(riders[4].profileImageUri, isNull);
+    final uris = await uriQuery.get().then((rows) => rows.map((r) => r.read(database.riders.profileImageUri)));
+
+    expect(uris.toList(), [null, null, null, null, null]);
   });
 
   test('migrates riders', () async {
@@ -368,9 +365,10 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.riders.select().get();
+    final rider = await database.riders.select().getSingle();
 
-    expect(riders, [
+    expect(
+      rider,
       Rider(
         id: 1,
         firstName: 'Kenneth',
@@ -379,7 +377,7 @@ void main() {
         isActive: true,
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
-    ]);
+    );
   });
 
   test('treats null isActive as default value', () async {
@@ -392,9 +390,10 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.riders.select().get();
+    final rider = await database.riders.select().getSingle();
 
-    expect(riders, [
+    expect(
+      rider,
       Rider(
         id: 1,
         firstName: 'Kenneth',
@@ -403,7 +402,7 @@ void main() {
         isActive: true,
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
-    ]);
+    );
   });
 
   test('treats missing alias as null', () async {
@@ -416,9 +415,10 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.riders.select().get();
+    final rider = await database.riders.select().getSingle();
 
-    expect(riders, [
+    expect(
+      rider,
       Rider(
         id: 1,
         firstName: 'Kenneth',
@@ -426,7 +426,7 @@ void main() {
         isActive: true,
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
-    ]);
+    );
   });
 
   test('treats missing profile image as null', () async {
@@ -439,9 +439,10 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.riders.select().get();
+    final rider = await database.riders.select().getSingle();
 
-    expect(riders, [
+    expect(
+      rider,
       Rider(
         id: 1,
         firstName: 'Kenneth',
@@ -450,7 +451,7 @@ void main() {
         isActive: true,
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
       ),
-    ]);
+    );
   });
 
   test('skips riders with an invalid active flag', () async {
@@ -479,9 +480,10 @@ void main() {
 
     await migrator.migrate();
 
-    final riders = await database.riders.select().get();
+    final rider = await database.riders.select().getSingle();
 
-    expect(riders, [
+    expect(
+      rider,
       Rider(
         id: 1,
         firstName: 'Kenneth',
@@ -491,7 +493,7 @@ void main() {
         lastUpdated: DateTime.parse('2026-10-18T10:01:40.000'),
         profileImageUri: Uri.parse('content://media/external/images/media/1'),
       ),
-    ]);
+    );
   });
 
   test('allows two riders with the same first and last name if they have different aliases', () async {

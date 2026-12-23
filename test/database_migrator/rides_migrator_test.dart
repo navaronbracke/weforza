@@ -80,10 +80,11 @@ void main() {
   test('skips ride with an invalid timestamp key', () async {
     await writeLinesToOldDatabaseFile([
       '{"version":1,"sembast":1}',
-      '{"key":"","store":"ride","value":{"scannedAttendees":null}}}',
-      '{"key":"foo","store":"ride","value":{"scannedAttendees":null}}}',
-      '{"key":null,"store":"ride","value":{"scannedAttendees":null}}}',
-      '{"key":[],"store":"ride","value":{"scannedAttendees":null}}}',
+      '{"key":"","store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":"foo","store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":null,"store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":123,"store":"ride","value":{"scannedAttendees":null}}',
+      '{"key":[],"store":"ride","value":{"scannedAttendees":null}}',
       '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":null}}',
     ], oldDatabaseFile);
 
@@ -137,5 +138,33 @@ void main() {
     ]);
 
     expect(oldDatabaseFile.existsSync(), isFalse);
+  });
+
+  test('throws StateError on duplicate ride key', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":5}}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
+  });
+
+  test('throws StateError when deleted ride shares key with earlier ride', () async {
+    await writeLinesToOldDatabaseFile([
+      '{"version":1,"sembast":1}',
+      '{"key":"2026-10-01T00:00:00.000","store":"ride","value":{"scannedAttendees":0}}',
+      '{"key":"2026-10-01T00:00:00.000","deleted":true,"store":"ride"}',
+    ], oldDatabaseFile);
+
+    final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);
+
+    await expectLater(migrator.migrate(), throwsStateError);
+    await expectDatabaseIsEmpty(database);
+    expect(oldDatabaseFile.existsSync(), isTrue);
   });
 }

@@ -95,9 +95,9 @@ void main() {
       '{"version":1,"sembast":1}',
       '{"key":"1","store":"member","value":{"active":true,"alias":"","firstname":"Kenneth","lastname":"Saey","lastUpdated":"2026-10-18 10:01:40.03","profile":null}}',
       '{"key":"2","store":"member"}',
-      '{"key":"3","store":"member","value":null',
-      '{"key":"4","store":"member","value":1',
-      '{"key":"5","store":"member","value":{}',
+      '{"key":"3","store":"member","value":null}',
+      '{"key":"4","store":"member","value":1}',
+      '{"key":"5","store":"member","value":{}}',
     ], oldDatabaseFile);
 
     final DatabaseMigrator migrator = createMigrator(database, fileSystem, oldDatabaseDirectory);

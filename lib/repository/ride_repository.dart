@@ -113,24 +113,32 @@ class RideRepository {
   /// Throws a [StateError] if the [ride] does not exist.
   Future<void> updateRide(Ride ride, List<RideAttendeesCompanion> attendees) {
     return _database.transaction(() async {
-      final existingRide = await getRideById(ride.id);
+      // The column defaults to true when the value is absent.
+      final int scannedAttendees = attendees.where((a) => !a.isScanned.present || a.isScanned.value).length;
 
-      if (existingRide == null) {
+      final int updatedRows = await (_database.update(
+        _database.rides,
+      )..where((t) => t.id.equals(ride.id))).write(RidesCompanion(scannedAttendees: Value(scannedAttendees)));
+
+      if (updatedRows == 0) {
         throw StateError('The ride with id ${ride.id} does not exist.');
       }
 
-      final existingAttendeesQuery = _database.select(_database.rideAttendees)..where((t) => t.rideId.equals(ride.id));
-      final existingAttendees = await existingAttendeesQuery.get();
+      final existingAttendees = await _getAttendeesForRide(ride.id);
 
-      final Map<int, RideAttendee> existingAttendeesByRider = {
+      final Map<int, ({int id, int riderId, bool isScanned})> existingAttendeesByRider = {
         for (final attendee in existingAttendees) attendee.riderId: attendee,
       };
-      final Set<int> newAttendeeIds = {for (final attendee in attendees) attendee.riderId.value};
+
+      // The new (or existing attendees) are provided via the attendees parameter,
+      // the removed ones are absent from that list.
+      final Set<int> attendeeIds = {for (final attendee in attendees) attendee.riderId.value};
       final Set<int> removedAttendeeIds = {
         for (final attendee in existingAttendees)
-          if (!newAttendeeIds.contains(attendee.riderId)) attendee.id,
+          if (!attendeeIds.contains(attendee.riderId)) attendee.id,
       };
 
+      // Remove the attendees that are scheduled for removal.
       if (removedAttendeeIds.isNotEmpty) {
         await (_database.delete(_database.rideAttendees)..where((t) => t.id.isIn(removedAttendeeIds))).go();
       }
@@ -138,6 +146,7 @@ class RideRepository {
       final inserts = <RideAttendeesCompanion>[];
       final updates = <(int, RideAttendeesCompanion)>[];
 
+      // For the existing or new attendees, compute their inserts or updates.
       for (final attendee in attendees) {
         final existingAttendee = existingAttendeesByRider[attendee.riderId.value];
 
@@ -147,6 +156,7 @@ class RideRepository {
           continue;
         }
 
+        // If the isScanned value has not changed, skip updating.
         if (!attendee.isScanned.present || attendee.isScanned.value == existingAttendee.isScanned) {
           continue;
         }
@@ -161,18 +171,28 @@ class RideRepository {
           batch.update(_database.rideAttendees, value, where: (t) => t.id.equals(id));
         }
       });
-
-      // The column defaults to true when the value is absent.
-      final int scannedAttendees = attendees.where((a) => !a.isScanned.present || a.isScanned.value).length;
-
-      await (_database.update(
-        _database.rides,
-      )..where((t) => t.id.equals(ride.id))).write(RidesCompanion(scannedAttendees: Value(scannedAttendees)));
     });
   }
 
   /// Get a [Stream] of changes to the amount of rides.
   Stream<int> watchRidesCount() => _database.rides.count().watchSingleOrNull().map((count) => count ?? 0);
+
+  /// Get the existing attendees for a ride.
+  Future<List<({int id, bool isScanned, int riderId})>> _getAttendeesForRide(int rideId) async {
+    final existingAttendeesQuery = _database.selectOnly(_database.rideAttendees)
+      ..addColumns([_database.rideAttendees.id, _database.rideAttendees.riderId, _database.rideAttendees.isScanned])
+      ..where(_database.rideAttendees.rideId.equals(rideId));
+
+    return await existingAttendeesQuery
+        .map(
+          (row) => (
+            id: row.read(_database.rideAttendees.id)!,
+            riderId: row.read(_database.rideAttendees.riderId)!,
+            isScanned: row.read(_database.rideAttendees.isScanned)!,
+          ),
+        )
+        .get();
+  }
 
   Future<int?> _getRideIdByDate(DateTime date) {
     final query = _database.selectOnly(_database.rides)

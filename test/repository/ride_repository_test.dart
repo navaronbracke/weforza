@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:weforza/database/database.dart';
+import 'package:weforza/model/ride_attendee_scanning/scanned_ride_attendee.dart';
 import 'package:weforza/repository/ride_repository.dart';
 import 'package:weforza/repository/rider_repository.dart';
 
@@ -23,9 +24,13 @@ void main() {
 
   Future<List<RideAttendee>> getAllAttendees() => database.rideAttendees.select().get();
 
+  Future<int> getAttendeeCount() => database.rideAttendees.count().getSingle();
+
   Future<List<Ride>> getAllRides() => rideRepository.getRides();
 
   Future<List<Rider>> getAllRiders() => riderRepository.getRiders(.all);
+
+  Future<int> getRideCount() => database.rides.count().getSingle();
 
   Future<void> addRider(String firstName, {String lastName = 'Doe'}) async {
     await riderRepository.addRider(.insert(firstName: firstName, lastName: lastName));
@@ -43,21 +48,21 @@ void main() {
 
       // The getRides query sorts the rides in most recent ride first.
       expect(rides.map((r) => r.date), [day2, day1]);
-      expect(await getAllAttendees(), isEmpty);
+      expect(await getAttendeeCount(), 0);
     });
 
     test('inserts nothing for an empty list', () async {
       await rideRepository.addRides([]);
 
-      expect(await getAllRides(), isEmpty);
-      expect(await getAllAttendees(), isEmpty);
+      expect(await getRideCount(), 0);
+      expect(await getAttendeeCount(), 0);
     });
 
     test('stores no scanned attendees by default', () async {
       await rideRepository.addRides([day1]);
 
       expect((await getAllRides()).single.scannedAttendees, isNull);
-      expect(await getAllAttendees(), isEmpty);
+      expect(await getAttendeeCount(), 0);
     });
   });
 
@@ -81,7 +86,7 @@ void main() {
       await rideRepository.updateRide(ride, [RideAttendeesCompanion(riderId: Value(john.id), rideId: Value(ride.id))]);
       await rideRepository.deleteRide(ride);
 
-      expect(await getAllRides(), isEmpty);
+      expect(await getRideCount(), 0);
       expect(await rideRepository.getRideAttendees(ride.date), isEmpty);
     });
 
@@ -101,8 +106,8 @@ void main() {
 
       await rideRepository.deleteRide(ride2);
 
-      expect(await getAllRides(), isNotEmpty);
-      expect(await rideRepository.getRideAttendees(ride1.date), isNotEmpty);
+      expect(await getRideCount(), 1);
+      expect(await rideRepository.getRideAttendeesCount(ride1.date), 1);
     });
   });
 
@@ -112,9 +117,9 @@ void main() {
 
       await rideRepository.deleteRideCalendar();
 
-      expect(await getAllRides(), isEmpty);
-      expect(await getAllAttendees(), isEmpty);
-      expect(await getAllRiders(), isNotEmpty);
+      expect(await getRideCount(), 0);
+      expect(await getAttendeeCount(), 0);
+      expect(await database.riders.count().getSingle(), 1);
     });
 
     test('deletes all rides and ride attendees', () async {
@@ -128,9 +133,9 @@ void main() {
 
       await rideRepository.deleteRideCalendar();
 
-      expect(await getAllRides(), isEmpty);
-      expect(await getAllAttendees(), isEmpty);
-      expect(await getAllRiders(), isNotEmpty);
+      expect(await getRideCount(), 0);
+      expect(await getAttendeeCount(), 0);
+      expect(await database.riders.count().getSingle(), 1);
     });
   });
 
@@ -187,6 +192,45 @@ void main() {
       expect(attendees[2].id, riders[2].id);
       expect(attendees[2].firstName, 'Bob');
       expect(attendees[2].lastName, 'Zed');
+    });
+  });
+
+  group('getRideAttendeesCount', () {
+    test('returns 0 for an unknown date', () async {
+      expect(await rideRepository.getRideAttendeesCount(DateTime(1999)), 0);
+    });
+
+    test('returns 0 for a ride without attendees', () async {
+      await rideRepository.addRides([day1]);
+
+      expect(await rideRepository.getRideAttendeesCount(day1), 0);
+    });
+
+    test('returns the attendee count for the ride', () async {
+      await Future.wait([addRider('Alice'), addRider('Bob')]);
+      final riders = await getAllRiders();
+
+      await rideRepository.addRides([day1]);
+      final ride = (await getAllRides()).single;
+
+      await rideRepository.updateRide(ride, [for (final rider in riders) attendeeFor(rider, ride: ride)]);
+
+      expect(await rideRepository.getRideAttendeesCount(day1), 2);
+    });
+
+    test('only counts attendees for the first ride on that date', () async {
+      await Future.wait([addRider('Alice'), addRider('Bob')]);
+      final riders = await getAllRiders();
+
+      await rideRepository.addRides([day1, day1]);
+      final rides = await getAllRides();
+      final ride1 = rides.firstWhere((r) => r.date == day1);
+      final ride2 = rides.lastWhere((r) => r.date == day1);
+
+      await rideRepository.updateRide(ride1, [attendeeFor(riders.first, ride: ride1)]);
+      await rideRepository.updateRide(ride2, [for (final rider in riders) attendeeFor(rider, ride: ride2)]);
+
+      expect(await rideRepository.getRideAttendeesCount(day1), 1);
     });
   });
 
@@ -265,18 +309,24 @@ void main() {
       final john = riders.firstWhere((r) => r.firstName == 'John');
       final jane = riders.firstWhere((r) => r.firstName == 'Jane');
 
-      await rideRepository.addRides([day1]);
-      final ride = (await getAllRides()).single;
+      await rideRepository.addRides([day1, day2]);
+      final rides = await getAllRides();
+      final ride1 = rides.firstWhere((r) => r.date == day1);
+      final ride2 = rides.firstWhere((r) => r.date == day2);
 
-      await rideRepository.updateRide(ride, [
-        RideAttendeesCompanion(riderId: Value(john.id), rideId: Value(ride.id), isScanned: const Value(false)),
-        RideAttendeesCompanion(riderId: Value(jane.id), rideId: Value(ride.id), isScanned: const Value(true)),
+      // Insert an attendee on another ride first so ride1's attendee IDs do not match rider IDs.
+      await rideRepository.updateRide(ride2, [attendeeFor(john, ride: ride2)]);
+      await rideRepository.updateRide(ride1, [
+        RideAttendeesCompanion(riderId: Value(jane.id), rideId: Value(ride1.id), isScanned: const Value(true)),
+        RideAttendeesCompanion(riderId: Value(john.id), rideId: Value(ride1.id), isScanned: const Value(false)),
       ]);
 
-      final scanResults = await rideRepository.getScanResults(ride.date);
-      expect(scanResults, hasLength(2));
-      expect(scanResults.firstWhere((r) => r.id == john.id).isScanned, isFalse);
-      expect(scanResults.firstWhere((r) => r.id == jane.id).isScanned, isTrue);
+      final scanResults = await rideRepository.getScanResults(ride1.date);
+
+      expect(scanResults, [
+        ScannedRideAttendee(id: john.id, isScanned: false),
+        ScannedRideAttendee(id: jane.id, isScanned: true),
+      ]);
     });
   });
 
@@ -297,8 +347,11 @@ void main() {
     test('throws if the ride does not exist', () async {
       final missing = Ride(id: 999, date: day2);
 
-      await expectLater(rideRepository.updateRide(missing, [attendeeFor(riders.first, ride: ride)]), throwsStateError);
-      expect(await getAllAttendees(), isEmpty);
+      await expectLater(
+        rideRepository.updateRide(missing, [attendeeFor(riders.first, ride: missing)]),
+        throwsStateError,
+      );
+      expect(await getAttendeeCount(), 0);
     });
 
     test('throws if a rider is included twice in the attendees list', () async {
@@ -335,7 +388,7 @@ void main() {
         ),
         completes,
       );
-      expect(await getAllAttendees(), hasLength(2));
+      expect(await getAttendeeCount(), 2);
     });
 
     test('inserts new attendees', () async {
@@ -358,6 +411,7 @@ void main() {
 
       expect(updatedRide, isNotNull);
       expect(updatedRide?.scannedAttendees, 2);
+      expect(updatedRide?.date, ride.date);
     });
 
     test('inserts new attendees with isScanned set to true as default', () async {

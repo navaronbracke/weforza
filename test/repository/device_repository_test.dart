@@ -34,53 +34,59 @@ void main() {
 
   Future<List<Device>> getAllDevices() => deviceRepository.getAllDevices();
 
-  Future<List<Rider>> getAllRiders() => riderRepository.getRiders(.all);
+  Future<int> getDeviceCount() => database.devices.count().getSingle();
 
-  Future<Rider> getRider(int id) async {
-    final riders = await getAllRiders();
+  Future<int> getRiderId(String firstName) {
+    final query = database.selectOnly(database.riders)
+      ..addColumns([database.riders.id])
+      ..where(database.riders.firstName.equals(firstName));
 
-    return riders.firstWhere((r) => r.id == id);
+    return query.map((row) => row.read(database.riders.id)!).getSingle();
+  }
+
+  Future<DateTime> getRiderLastUpdated(int id) {
+    final query = database.selectOnly(database.riders)
+      ..addColumns([database.riders.lastUpdated])
+      ..where(database.riders.id.equals(id));
+
+    return query.map((row) => row.read(database.riders.lastUpdated)!).getSingle();
   }
 
   group('addDevice', () {
     test('inserts and returns the device', () async {
-      final john = (await getAllRiders()).firstWhere((r) => r.firstName == 'John');
+      final johnId = await getRiderId('John');
 
-      final devices = await addDevices([deviceFor(name: 'Pixel', ownerId: john.id, type: .gps)]);
+      final devices = await addDevices([deviceFor(name: 'Pixel', ownerId: johnId, type: .gps)]);
       final device = devices.first;
 
       expect(device.id, 1);
       expect(device.name, 'Pixel');
-      expect(device.ownerId, john.id);
+      expect(device.ownerId, johnId);
       expect(device.deviceType, DeviceType.gps);
     });
 
     test('updates the owner lastUpdated', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      final jane = riders.firstWhere((r) => r.firstName == 'Jane');
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
 
-      await addDevices([deviceFor(name: 'Pixel', ownerId: john.id)]);
+      await addDevices([deviceFor(name: 'Pixel', ownerId: johnId)]);
 
-      expect((await getRider(john.id)).lastUpdated.isAfter(DateTime(2000)), isTrue);
-      expect((await getRider(jane.id)).lastUpdated, DateTime(2000));
+      expect((await getRiderLastUpdated(johnId)).isAfter(DateTime(2000)), isTrue);
+      expect(await getRiderLastUpdated(janeId), DateTime(2000));
     });
 
     test('throws DeviceExistsException for the same name and owner', () async {
-      final john = (await getAllRiders()).firstWhere((r) => r.firstName == 'John');
-      await addDevices([deviceFor(name: 'Pixel', ownerId: john.id)]);
+      final johnId = await getRiderId('John');
+      await addDevices([deviceFor(name: 'Pixel', ownerId: johnId)]);
 
-      expect(() => addDevices([deviceFor(name: 'Pixel', ownerId: john.id)]), throwsA(isA<DeviceExistsException>()));
+      expect(() => addDevices([deviceFor(name: 'Pixel', ownerId: johnId)]), throwsA(isA<DeviceExistsException>()));
     });
 
     test('allows the same name for different owners', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      final jane = riders.firstWhere((r) => r.firstName == 'Jane');
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
 
-      await addDevices([deviceFor(name: 'Pixel', ownerId: john.id), deviceFor(name: 'Pixel', ownerId: jane.id)]);
+      await addDevices([deviceFor(name: 'Pixel', ownerId: johnId), deviceFor(name: 'Pixel', ownerId: janeId)]);
 
-      expect(await getAllDevices(), hasLength(2));
+      expect(await getDeviceCount(), 2);
     });
 
     test('fails for a non-existent owner', () async {
@@ -88,29 +94,50 @@ void main() {
     });
   });
 
-  group('getAllDevices', () {
-    test('returns all devices', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      final jane = riders.firstWhere((r) => r.firstName == 'Jane');
+  group('getActiveRiderDevices', () {
+    test('returns only devices owned by active riders', () async {
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
 
       await addDevices([
-        deviceFor(name: 'Pixel', ownerId: john.id),
-        deviceFor(name: 'Watch', ownerId: john.id, type: .watch),
-        deviceFor(name: 'Pixel', ownerId: jane.id),
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: janeId, type: .watch),
+      ]);
+
+      await (database.update(
+        database.riders,
+      )..where((r) => r.id.equals(janeId))).write(const RidersCompanion(isActive: Value(false)));
+
+      final devices = await deviceRepository.getActiveRiderDevices();
+
+      expect(devices, [(ownerId: johnId, name: 'Pixel')]);
+    });
+
+    test('returns empty list when no active riders exist', () async {
+      expect(await deviceRepository.getActiveRiderDevices(), isEmpty);
+    });
+  });
+
+  group('getAllDevices', () {
+    test('returns all devices', () async {
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
+
+      await addDevices([
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: johnId, type: .watch),
+        deviceFor(name: 'Pixel', ownerId: janeId),
       ]);
 
       final devices = await getAllDevices();
 
       expect(devices, hasLength(3));
       expect(devices[0].name, 'Pixel');
-      expect(devices[0].ownerId, john.id);
+      expect(devices[0].ownerId, johnId);
       expect(devices[0].deviceType, DeviceType.phone);
       expect(devices[1].name, 'Watch');
-      expect(devices[1].ownerId, john.id);
+      expect(devices[1].ownerId, johnId);
       expect(devices[1].deviceType, DeviceType.watch);
       expect(devices[2].name, 'Pixel');
-      expect(devices[2].ownerId, jane.id);
+      expect(devices[2].ownerId, janeId);
       expect(devices[2].deviceType, DeviceType.phone);
     });
 
@@ -121,20 +148,18 @@ void main() {
 
   group('getAllDevicesGroupedByOwnerId', () {
     test('groups devices by owner id', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      final jane = riders.firstWhere((r) => r.firstName == 'Jane');
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
 
       await addDevices([
-        deviceFor(name: 'Pixel', ownerId: john.id),
-        deviceFor(name: 'Watch', ownerId: john.id, type: .watch),
-        deviceFor(name: 'Pixel', ownerId: jane.id),
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: johnId, type: .watch),
+        deviceFor(name: 'Pixel', ownerId: janeId),
       ]);
 
       final grouped = await deviceRepository.getAllDevicesGroupedByOwnerId();
       expect(grouped, {
-        john.id: {'Pixel', 'Watch'},
-        jane.id: {'Pixel'},
+        johnId: {'Pixel', 'Watch'},
+        janeId: {'Pixel'},
       });
     });
 
@@ -145,40 +170,37 @@ void main() {
 
   group('getOwnerDevices', () {
     test('returns only devices of the owner', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      final jane = riders.firstWhere((r) => r.firstName == 'Jane');
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
 
       await addDevices([
-        deviceFor(name: 'Pixel', ownerId: john.id),
-        deviceFor(name: 'Watch', ownerId: john.id, type: .watch),
-        deviceFor(name: 'Pixel', ownerId: jane.id),
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: johnId, type: .watch),
+        deviceFor(name: 'Pixel', ownerId: janeId),
       ]);
 
       final [johnDevices, janeDevices] = await Future.wait([
-        deviceRepository.getOwnerDevices(john.id),
-        deviceRepository.getOwnerDevices(jane.id),
+        deviceRepository.getOwnerDevices(johnId),
+        deviceRepository.getOwnerDevices(janeId),
       ]);
 
       expect(johnDevices, hasLength(2));
-      expect(johnDevices[0].ownerId, john.id);
+      expect(johnDevices[0].ownerId, johnId);
       expect(johnDevices[0].name, 'Pixel');
       expect(johnDevices[0].deviceType, DeviceType.phone);
-      expect(johnDevices[1].ownerId, john.id);
+      expect(johnDevices[1].ownerId, johnId);
       expect(johnDevices[1].name, 'Watch');
       expect(johnDevices[1].deviceType, DeviceType.watch);
 
       expect(janeDevices, hasLength(1));
-      expect(janeDevices[0].ownerId, jane.id);
+      expect(janeDevices[0].ownerId, janeId);
       expect(janeDevices[0].name, 'Pixel');
       expect(janeDevices[0].deviceType, DeviceType.phone);
     });
 
     test('returns empty list when owner has no devices', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
+      final johnId = await getRiderId('John');
 
-      expect(await deviceRepository.getOwnerDevices(john.id), isEmpty);
+      expect(await deviceRepository.getOwnerDevices(johnId), isEmpty);
     });
 
     test('returns empty list for non-existent owner', () async {
@@ -188,49 +210,45 @@ void main() {
 
   group('deleteDevice', () {
     test('deletes the device and updates the owner last updated time', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
+      final johnId = await getRiderId('John');
 
       final added = await addDevices([
-        deviceFor(name: 'Pixel', ownerId: john.id),
-        deviceFor(name: 'Watch', ownerId: john.id),
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: johnId),
       ]);
 
       // Ensure the last update timestamp is deterministic.
       await (database.update(
         database.riders,
-      )..where((rider) => rider.id.equals(john.id))).write(RidersCompanion(lastUpdated: Value(DateTime(2000, 2, 2))));
+      )..where((rider) => rider.id.equals(johnId))).write(RidersCompanion(lastUpdated: Value(DateTime(2000, 2, 2))));
 
       await deviceRepository.deleteDevice(added.first);
 
       expect((await getAllDevices()).single.name, 'Watch');
-      expect((await getRider(1)).lastUpdated.isAfter(DateTime(2000, 2, 2)), isTrue);
+      expect((await getRiderLastUpdated(johnId)).isAfter(DateTime(2000, 2, 2)), isTrue);
     });
 
     test('does nothing if the device does not exist', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      await addDevices([deviceFor(name: 'Pixel', ownerId: john.id), deviceFor(name: 'Watch', ownerId: john.id)]);
+      final johnId = await getRiderId('John');
+      await addDevices([deviceFor(name: 'Pixel', ownerId: johnId), deviceFor(name: 'Watch', ownerId: johnId)]);
 
       final initialDevices = await getAllDevices();
-      final lastUpdatedBeforeDelete = (await getRider(john.id)).lastUpdated;
-      await deviceRepository.deleteDevice(Device(id: 999, name: 'd', ownerId: john.id, deviceType: .phone));
-      final finalDevices = await getAllDevices();
-      expect(finalDevices, initialDevices);
+      final lastUpdatedBeforeDelete = await getRiderLastUpdated(johnId);
 
-      expect((await getRider(john.id)).lastUpdated, lastUpdatedBeforeDelete);
+      await deviceRepository.deleteDevice(Device(id: 999, name: 'd', ownerId: johnId, deviceType: .phone));
+
+      expect(await getAllDevices(), initialDevices);
+      expect(await getRiderLastUpdated(johnId), lastUpdatedBeforeDelete);
     });
 
     test('only removes the specific device', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
-      final jane = riders.firstWhere((r) => r.firstName == 'Jane');
+      final [johnId, janeId] = await Future.wait([getRiderId('John'), getRiderId('Jane')]);
 
       final johnDevices = await addDevices([
-        deviceFor(name: 'Pixel', ownerId: john.id),
-        deviceFor(name: 'Watch', ownerId: john.id),
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: johnId),
       ]);
-      final janeDevices = await addDevices([deviceFor(name: 'Pixel', ownerId: jane.id)]);
+      final janeDevices = await addDevices([deviceFor(name: 'Pixel', ownerId: janeId)]);
 
       await deviceRepository.deleteDevice(johnDevices.first);
 
@@ -243,10 +261,9 @@ void main() {
 
   group('updateDevice', () {
     test('updates the device and returns it', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
+      final johnId = await getRiderId('John');
 
-      final added = await addDevices([deviceFor(name: 'Pixel', ownerId: john.id)]);
+      final added = await addDevices([deviceFor(name: 'Pixel', ownerId: johnId)]);
       final addedDevice = added.first;
 
       final updated = await deviceRepository.updateDevice(
@@ -262,16 +279,28 @@ void main() {
       expect(updated.ownerId, addedDevice.ownerId);
       expect(updated.name, 'Watch');
       expect(updated.deviceType, DeviceType.watch);
-      expect(await deviceRepository.getAllDevices(), hasLength(1));
+      expect(await getDeviceCount(), 1);
+    });
+
+    test('preserves omitted fields on partial update', () async {
+      final johnId = await getRiderId('John');
+      final added = await addDevices([deviceFor(name: 'Pixel', ownerId: johnId, type: .gps)]);
+      final addedDevice = added.first;
+
+      final updated = await deviceRepository.updateDevice(
+        DevicesCompanion(id: Value(addedDevice.id), name: const Value('Garmin'), ownerId: Value(addedDevice.ownerId)),
+      );
+
+      expect(updated.name, 'Garmin');
+      expect(updated.deviceType, DeviceType.gps);
     });
 
     test('throws if device name collides with another device of the same owner', () async {
-      final riders = await getAllRiders();
-      final john = riders.firstWhere((r) => r.firstName == 'John');
+      final johnId = await getRiderId('John');
 
       final devices = await addDevices([
-        deviceFor(name: 'Pixel', ownerId: john.id),
-        deviceFor(name: 'Watch', ownerId: john.id),
+        deviceFor(name: 'Pixel', ownerId: johnId),
+        deviceFor(name: 'Watch', ownerId: johnId),
       ]);
 
       final deviceToUpdate = devices.last;
